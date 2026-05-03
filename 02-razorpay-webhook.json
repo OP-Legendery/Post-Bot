@@ -1,0 +1,188 @@
+{
+  "name": "02 - PostBot Razorpay Payment Webhook",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "razorpay-webhook",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "razorpay-webhook",
+      "name": "Razorpay Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300],
+      "notes": "Add this URL in Razorpay Dashboard → Settings → Webhooks. Secret: set a webhook secret and store it. Listen for: payment_link.paid, subscription.activated, subscription.halted, subscription.cancelled"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse Razorpay webhook event\nconst event = $input.first().json;\nconst eventType = event.event;  // e.g. 'payment_link.paid'\nconst payload = event.payload;\n\n// Extract data based on event type\nlet customerEmail = '';\nlet customerPhone = '';\nlet razorpayCustomerId = '';\nlet razorpaySubscriptionId = '';\nlet razorpayPaymentId = '';\nlet businessName = '';\nlet amountPaid = 0;\n\nif (eventType === 'payment_link.paid') {\n  const paymentLink = payload.payment_link?.entity || {};\n  const payment = payload.payment?.entity || {};\n  customerEmail = paymentLink.customer?.email || payment.email || '';\n  customerPhone = paymentLink.customer?.contact || payment.contact || '';\n  razorpayPaymentId = payment.id || '';\n  businessName = paymentLink.notes?.business_name || '';\n  amountPaid = payment.amount || 0;\n} else if (eventType === 'subscription.activated') {\n  const sub = payload.subscription?.entity || {};\n  razorpaySubscriptionId = sub.id || '';\n  razorpayCustomerId = sub.customer_id || '';\n} else if (eventType === 'subscription.halted') {\n  const sub = payload.subscription?.entity || {};\n  razorpaySubscriptionId = sub.id || '';\n  razorpayCustomerId = sub.customer_id || '';\n} else if (eventType === 'subscription.cancelled') {\n  const sub = payload.subscription?.entity || {};\n  razorpaySubscriptionId = sub.id || '';\n}\n\nreturn [{\n  json: {\n    event_type: eventType,\n    customer_email: customerEmail,\n    customer_phone: customerPhone,\n    razorpay_customer_id: razorpayCustomerId,\n    razorpay_subscription_id: razorpaySubscriptionId,\n    razorpay_payment_id: razorpayPaymentId,\n    business_name: businessName,\n    amount_paid_paise: amountPaid,\n    amount_paid_inr: (amountPaid / 100).toFixed(2)\n  }\n}];"
+      },
+      "id": "parse-event",
+      "name": "Parse Razorpay Event",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.event_type }}",
+              "operation": "equals",
+              "value2": "payment_link.paid"
+            }
+          ]
+        }
+      },
+      "id": "check-paid",
+      "name": "Payment Received?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [680, 200]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.event_type }}",
+              "operation": "equals",
+              "value2": "subscription.halted"
+            }
+          ]
+        }
+      },
+      "id": "check-halted",
+      "name": "Payment Failed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [680, 460]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "customers",
+        "filters": {
+          "conditions": [{ "keyName": "email", "keyValue": "={{ $json.customer_email }}" }]
+        },
+        "dataToSend": "defineBelow",
+        "fieldsUi": {
+          "fieldValues": [
+            { "fieldId": "status",                    "fieldValue": "active" },
+            { "fieldId": "razorpay_customer_id",      "fieldValue": "={{ $json.razorpay_customer_id }}" },
+            { "fieldId": "razorpay_payment_id",       "fieldValue": "={{ $json.razorpay_payment_id }}" },
+            { "fieldId": "razorpay_subscription_id",  "fieldValue": "={{ $json.razorpay_subscription_id }}" }
+          ]
+        }
+      },
+      "id": "activate-customer",
+      "name": "Activate Customer in Supabase",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [900, 120],
+      "credentials": { "supabaseApi": { "id": "SUPABASE_CREDS", "name": "Supabase - PostBot" } }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.resend.com/emails",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"from\": \"PostBot AI <hello@YOUR-DOMAIN.com>\",\n  \"to\": [\"{{ $json.customer_email }}\"],\n  \"subject\": \"✅ पेमेंट हो गया! PostBot AI कल से शुरू होगा\",\n  \"html\": \"<div style='font-family:sans-serif;max-width:600px;margin:0 auto;background:#060608;color:#e8e8f0;padding:40px;'><h1 style='color:#00ff88;margin-bottom:0.5rem'>आप LIVE हैं! 🚀</h1><p style='color:#888;margin-bottom:2rem;'>₹{{ $json.amount_paid_inr }} का पेमेंट confirm हो गया।</p><p style='margin-bottom:1.5rem;'>कल सुबह <strong style='color:#00ff88'>7 बजे से</strong> AI आपके सभी platforms पर automatically posts करना शुरू कर देगा।</p><div style='background:#0d0d12;border:1px solid #1e1e2e;padding:20px;margin:1.5rem 0;'><p style='color:#00ff88;font-family:monospace;font-size:0.8rem;text-transform:uppercase;letter-spacing:1px;margin-bottom:0.5rem;'>// आगे क्या होगा:</p><p style='color:#888;font-size:0.9rem;'>→ रोज़ सुबह AI posts generate करेगा<br/>→ Buffer के ज़रिए automatically publish होगा<br/>→ हर रविवार आपको weekly report मिलेगी<br/>→ आपको कुछ भी नहीं करना</p></div><div style='background:#0d0d12;border:1px solid #00ff88;padding:16px;margin:1.5rem 0;'><p style='color:#555;font-size:0.75rem;margin:0;'>Transaction ID: {{ $json.razorpay_payment_id }}</p></div><p style='color:#666;font-size:0.8rem;margin-top:2rem;'>कोई सवाल? इस email का reply करें।</p></div>\"\n}",
+        "options": {}
+      },
+      "id": "send-welcome-email",
+      "name": "Send Welcome Email",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [1120, 120],
+      "credentials": { "httpHeaderAuth": { "id": "RESEND_CREDS", "name": "Resend API Key" } }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.resend.com/emails",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"from\": \"PostBot AI Alerts <alerts@YOUR-DOMAIN.com>\",\n  \"to\": [\"YOUR-OWN-EMAIL@gmail.com\"],\n  \"subject\": \"💰 New Payment! ₹{{ $json.amount_paid_inr }} from {{ $json.customer_email }}\",\n  \"html\": \"<div style='font-family:sans-serif;padding:20px;'><h2>💰 New Customer Paid!</h2><p><strong>Email:</strong> {{ $json.customer_email }}</p><p><strong>Amount:</strong> ₹{{ $json.amount_paid_inr }}</p><p><strong>Payment ID:</strong> {{ $json.razorpay_payment_id }}</p><p><strong>Time:</strong> {{ new Date().toLocaleString('en-IN') }}</p></div>\"\n}",
+        "options": {}
+      },
+      "id": "notify-owner",
+      "name": "Notify YOU (Owner) of Payment",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [1120, 280],
+      "credentials": { "httpHeaderAuth": { "id": "RESEND_CREDS", "name": "Resend API Key" } },
+      "notes": "Change YOUR-OWN-EMAIL@gmail.com to your personal email"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "customers",
+        "filters": {
+          "conditions": [{ "keyName": "razorpay_subscription_id", "keyValue": "={{ $json.razorpay_subscription_id }}" }]
+        },
+        "dataToSend": "defineBelow",
+        "fieldsUi": {
+          "fieldValues": [
+            { "fieldId": "status", "fieldValue": "paused" }
+          ]
+        }
+      },
+      "id": "pause-customer",
+      "name": "Pause Customer (Payment Failed)",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [900, 460],
+      "credentials": { "supabaseApi": { "id": "SUPABASE_CREDS", "name": "Supabase - PostBot" } }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.resend.com/emails",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"from\": \"PostBot AI <hello@YOUR-DOMAIN.com>\",\n  \"to\": [\"{{ $json.customer_email }}\"],\n  \"subject\": \"⚠️ पेमेंट नहीं हुआ — अपना account activate रखें\",\n  \"html\": \"<div style='font-family:sans-serif;max-width:600px;margin:0 auto;background:#060608;color:#e8e8f0;padding:40px;'><h1 style='color:#ff4444;margin-bottom:0.5rem'>पेमेंट नहीं हुआ</h1><p style='margin-bottom:1.5rem;'>आपके subscription का payment fail हो गया है। आपका account temporarily pause हो गया है।</p><p style='margin-bottom:2rem;'>अपनी payment details update करें:</p><a href='https://YOUR-RAZORPAY-PORTAL-LINK' style='display:inline-block;background:#00ff88;color:#060608;padding:14px 32px;text-decoration:none;font-weight:bold;'>Payment Update करें →</a><p style='margin-top:2rem;color:#666;font-size:0.8rem;'>Payment successful होने के बाद account automatically reactivate हो जाएगा।</p></div>\"\n}",
+        "options": {}
+      },
+      "id": "send-dunning-email",
+      "name": "Send Dunning Email",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [1120, 460],
+      "credentials": { "httpHeaderAuth": { "id": "RESEND_CREDS", "name": "Resend API Key" } }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ \"received\": true }"
+      },
+      "id": "respond-razorpay",
+      "name": "Respond OK to Razorpay",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1340, 300]
+    }
+  ],
+  "connections": {
+    "Razorpay Webhook":            { "main": [[{ "node": "Parse Razorpay Event", "type": "main", "index": 0 }]] },
+    "Parse Razorpay Event":        { "main": [[{ "node": "Payment Received?", "type": "main", "index": 0 }, { "node": "Payment Failed?", "type": "main", "index": 0 }]] },
+    "Payment Received?":           { "main": [[{ "node": "Activate Customer in Supabase", "type": "main", "index": 0 }], []] },
+    "Payment Failed?":             { "main": [[{ "node": "Pause Customer (Payment Failed)", "type": "main", "index": 0 }], []] },
+    "Activate Customer in Supabase": { "main": [[{ "node": "Send Welcome Email", "type": "main", "index": 0 }, { "node": "Notify YOU (Owner) of Payment", "type": "main", "index": 0 }]] },
+    "Send Welcome Email":          { "main": [[{ "node": "Respond OK to Razorpay", "type": "main", "index": 0 }]] },
+    "Pause Customer (Payment Failed)": { "main": [[{ "node": "Send Dunning Email", "type": "main", "index": 0 }]] }
+  },
+  "active": true,
+  "settings": { "executionOrder": "v1" },
+  "tags": ["postbot"]
+}

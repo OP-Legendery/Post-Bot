@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PostBot AI India — Free Full-Stack Social Automation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #060608; --bg2: #0d0d12; --bg3: #13131a; --card: rgba(19, 19, 26, 0.9);
+      --border: #232339; --accent: #00ff88; --accent2: #00c8ff; --warn: #ffcf5a;
+      --danger: #ff5f72; --muted: #8a8aa3; --dim: #5f5f79; --text: #e8e8f0; --white: #fff;
+      --shadow: 0 24px 90px rgba(0, 0, 0, 0.38);
+    }
+    html { scroll-behavior: smooth; }
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 85% 8%, rgba(0, 255, 136, 0.13), transparent 30rem),
+        radial-gradient(circle at 12% 18%, rgba(0, 200, 255, 0.1), transparent 32rem),
+        linear-gradient(180deg, #060608 0%, #08080c 45%, #0d0d12 100%);
+      color: var(--text); font-family: 'IBM Plex Sans', sans-serif; font-size: 16px; line-height: 1.6; overflow-x: hidden;
+    }
+    a { color: inherit; } button, input, select, textarea { font: inherit; } button { cursor: pointer; }
+    button:disabled { cursor: wait; opacity: 0.65; transform: none !important; }
+    ::selection { background: rgba(0, 255, 136, 0.28); color: var(--white); }
+    .muted { color: var(--muted); } .green { color: var(--accent); } .container { width: min(1180px, calc(100% - 2rem)); margin: 0 auto; }
+    nav {
+      position: sticky; top: 0; z-index: 50; display: flex; align-items: center; justify-content: space-between;
+      padding: 1rem min(2rem, 4vw); background: rgba(6, 6, 8, 0.84); backdrop-filter: blur(18px); border-bottom: 1px solid var(--border);
+    }
+    .nav-logo { font-family: 'Bebas Neue', sans-serif; font-size: 1.75rem; letter-spacing: 2px; color: var(--accent); text-decoration: none; white-space: nowrap; }
+    .nav-links { display: flex; align-items: center; gap: 1.35rem; }
+    .nav-links a {
+      font-family: 'IBM Plex Mono', monospace; font-size: 0.76rem; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 1px; text-decoration: none;
+    }
+    .nav-links a:hover { color: var(--accent); }
+    .nav-cta, .btn-primary, .btn-secondary, .btn-ghost {
+      border: 1px solid transparent; padding: 0.78rem 1.05rem; font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.78rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; text-decoration: none;
+      transition: transform 0.2s, border-color 0.2s, background 0.2s; display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem;
+    }
+    .nav-cta, .btn-primary { background: var(--accent); color: var(--bg); }
+    .btn-secondary { background: rgba(255, 255, 255, 0.04); color: var(--text); border-color: var(--border); }
+    .btn-ghost { background: transparent; color: var(--accent); border-color: rgba(0, 255, 136, 0.35); }
+    .nav-cta:hover, .btn-primary:hover, .btn-secondary:hover, .btn-ghost:hover { transform: translateY(-2px); }
+    .hero { position: relative; min-height: 88vh; display: grid; place-items: center; padding: 6rem 0 4rem; overflow: hidden; }
+    .hero::before {
+      content: ''; position: absolute; inset: 0;
+      background-image: linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+      background-size: 62px 62px; mask-image: linear-gradient(to bottom, #000 10%, transparent 90%); pointer-events: none;
+    }
+    .hero-grid { position: relative; display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 2rem; align-items: center; }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 0.7rem; margin-bottom: 1.3rem; color: var(--accent);
+      font-family: 'IBM Plex Mono', monospace; font-size: 0.77rem; letter-spacing: 0.18em; text-transform: uppercase;
+    }
+    .pulse { width: 0.72rem; height: 0.72rem; border-radius: 999px; background: var(--accent); box-shadow: 0 0 0 0 rgba(0, 255, 136, 0.6); animation: pulse 1.8s infinite; }
+    @keyframes pulse { 70% { box-shadow: 0 0 0 10px rgba(0, 255, 136, 0); } 100% { box-shadow: 0 0 0 0 rgba(0, 255, 136, 0); } }
+    h1, h2, h3 { font-family: 'Bebas Neue', sans-serif; color: var(--white); font-weight: 400; letter-spacing: 0.04em; }
+    h1 { font-size: clamp(4.2rem, 11vw, 8.6rem); line-height: 0.9; margin-bottom: 1.4rem; }
+    h2 { font-size: clamp(2.9rem, 7vw, 5.4rem); line-height: 0.95; margin-bottom: 0.8rem; }
+    h3 { font-size: 1.8rem; line-height: 1; }
+    .hero-copy { color: var(--muted); max-width: 680px; font-size: 1.13rem; font-weight: 300; }
+    .hero-actions { display: flex; gap: 0.85rem; flex-wrap: wrap; margin-top: 1.8rem; }
+    .hero-panel, .card, .feature, .panel { border: 1px solid var(--border); background: var(--card); box-shadow: 0 16px 50px rgba(0, 0, 0, 0.18); border-radius: 22px; }
+    .hero-panel { background: linear-gradient(180deg, rgba(19, 19, 26, 0.92), rgba(9, 9, 14, 0.92)); box-shadow: var(--shadow); padding: 1.2rem; }
+    .terminal { min-height: 460px; border: 1px solid rgba(0, 255, 136, 0.22); background: #050507; padding: 1rem; font-family: 'IBM Plex Mono', monospace; font-size: 0.8rem; color: #bfffe0; overflow: hidden; border-radius: 16px; }
+    .terminal-line { display: flex; justify-content: space-between; gap: 1rem; border-bottom: 1px solid rgba(255,255,255,0.05); padding: 0.65rem 0; }
+    .status-pill {
+      display: inline-flex; align-items: center; border: 1px solid rgba(0, 255, 136, 0.3); background: rgba(0, 255, 136, 0.07);
+      color: var(--accent); padding: 0.25rem 0.55rem; font-family: 'IBM Plex Mono', monospace; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; white-space: nowrap;
+    }
+    section { padding: 5rem 0; }
+    .section-head { display: flex; align-items: end; justify-content: space-between; gap: 1.5rem; margin-bottom: 2rem; }
+    .section-sub { max-width: 690px; color: var(--muted); font-size: 1.03rem; }
+    .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
+    .card, .feature, .panel { padding: 1.15rem; }
+    .card-label { color: var(--muted); font-family: 'IBM Plex Mono', monospace; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.12em; }
+    .card-value { font-family: 'Bebas Neue', sans-serif; color: var(--white); font-size: 3rem; line-height: 1; margin: 0.45rem 0; }
+    .card small, .feature p { color: var(--muted); }
+    .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+    .feature p { margin-top: 0.65rem; }
+    .hero-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; margin-top: 1.4rem; }
+    .hero-metrics .mini-stat { background: rgba(0, 255, 136, 0.055); }
+    .feature .num { color: var(--accent); font-family: 'IBM Plex Mono', monospace; font-size: 0.8rem; margin-bottom: 0.8rem; }
+    .app-shell { display: grid; grid-template-columns: 300px 1fr; gap: 1rem; align-items: start; }
+    .tabs { position: sticky; top: 5.2rem; border: 1px solid var(--border); background: rgba(8, 8, 12, 0.9); padding: 0.65rem; border-radius: 20px; }
+    .tab {
+      width: 100%; display: flex; align-items: center; justify-content: space-between; border: 1px solid transparent; background: transparent;
+      color: var(--muted); padding: 0.9rem; text-align: left; font-family: 'IBM Plex Mono', monospace; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em;
+    }
+    .tab.active, .tab:hover { border-color: rgba(0,255,136,0.27); background: rgba(0,255,136,0.07); color: var(--accent); }
+    .view { display: none; padding: 0; } .view.active { display: block; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; } .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+    .stack { display: grid; gap: 1rem; } .list { display: grid; gap: 0.75rem; }
+    .item { border: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.03); padding: 0.95rem; border-radius: 16px; }
+    .item-head { display: flex; justify-content: space-between; align-items: start; gap: 1rem; margin-bottom: 0.55rem; }
+    .tag-list { display: flex; gap: 0.45rem; flex-wrap: wrap; margin-top: 0.65rem; }
+    .tag {
+      display: inline-flex; align-items: center; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.04); color: var(--muted);
+      padding: 0.2rem 0.45rem; font-family: 'IBM Plex Mono', monospace; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em;
+    }
+    .tag.green { color: var(--accent); border-color: rgba(0,255,136,0.22); } .tag.blue { color: var(--accent2); border-color: rgba(0,200,255,0.24); } .tag.warn { color: var(--warn); border-color: rgba(255,207,90,0.24); } .tag.danger { color: var(--danger); border-color: rgba(255,95,114,0.24); }
+    form { display: grid; gap: 0.8rem; }
+    label { display: grid; gap: 0.35rem; color: var(--muted); font-family: 'IBM Plex Mono', monospace; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; }
+    input, select, textarea { width: 100%; border: 1px solid var(--border); background: rgba(0,0,0,0.24); color: var(--text); padding: 0.75rem 0.8rem; outline: none; border-radius: 12px; }
+    textarea { min-height: 110px; resize: vertical; } input:focus, select:focus, textarea:focus { border-color: rgba(0,255,136,0.55); }
+    .check-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; }
+    .check { display: flex; align-items: center; gap: 0.55rem; border: 1px solid var(--border); padding: 0.65rem; color: var(--text); font-family: 'IBM Plex Sans', sans-serif; text-transform: none; letter-spacing: 0; font-size: 0.9rem; }
+    .check input { width: auto; }
+    .notice { border: 1px solid rgba(0,200,255,0.25); background: rgba(0,200,255,0.08); color: #c7f4ff; padding: 0.9rem; font-size: 0.9rem; border-radius: 14px; }
+    .mini-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; }
+    .mini-stat { border: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.035); padding: 0.85rem; border-radius: 15px; }
+    .mini-stat strong { display: block; color: var(--white); font-size: 1.25rem; }
+    .kanban { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.75rem; }
+    .kanban-column { border: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.025); border-radius: 16px; padding: 0.75rem; min-height: 8rem; }
+    .kanban-column h4 { color: var(--accent); font-family: 'IBM Plex Mono', monospace; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.55rem; }
+    .task-card { border: 1px solid rgba(255,255,255,0.08); background: rgba(0,0,0,0.18); padding: 0.7rem; border-radius: 12px; margin-bottom: 0.55rem; }
+    .task-card button { margin-top: 0.55rem; width: 100%; }
+    .copy-block { white-space: pre-wrap; max-height: 360px; overflow: auto; }
+    .toast {
+      position: fixed; right: 1rem; bottom: 1rem; z-index: 100; border: 1px solid rgba(0,255,136,0.3); background: rgba(5, 5, 7, 0.95);
+      color: var(--accent); padding: 0.85rem 1rem; font-family: 'IBM Plex Mono', monospace; font-size: 0.8rem; transform: translateY(140%); transition: transform 0.25s; max-width: min(430px, calc(100% - 2rem));
+    }
+    .toast.show { transform: translateY(0); }
+    pre { overflow: auto; max-height: 380px; border: 1px solid rgba(255,255,255,0.08); background: #050507; padding: 1rem; color: #bfffe0; font-size: 0.78rem; white-space: pre-wrap; }
+    .skeleton { min-height: 5rem; border: 1px solid rgba(255,255,255,0.08); background: linear-gradient(90deg, rgba(255,255,255,0.03), rgba(255,255,255,0.07), rgba(255,255,255,0.03)); background-size: 220% 100%; animation: shimmer 1.1s infinite linear; }
+    @keyframes shimmer { to { background-position: -220% 0; } }
+    footer { border-top: 1px solid var(--border); padding: 2rem 0; color: var(--dim); font-family: 'IBM Plex Mono', monospace; font-size: 0.75rem; }
+    @media (max-width: 980px) { .hero-grid, .app-shell, .grid-2 { grid-template-columns: 1fr; } .cards, .features, .grid-3, .kanban { grid-template-columns: repeat(2, 1fr); } .tabs { position: static; } }
+    @media (max-width: 680px) { .nav-links { display: none; } nav { gap: 1rem; } .cards, .features, .grid-3, .check-grid, .mini-grid, .hero-metrics, .kanban { grid-template-columns: 1fr; } .hero { padding-top: 4rem; } .terminal { min-height: auto; } }
+  </style>
+</head>
+<body>
+  <nav>
+    <a class="nav-logo" href="#">PostBot<span style="color:#fff">AI</span></a>
+    <div class="nav-links">
+      <a href="#features">Features</a><a href="#app">App</a><a href="#free-stack">Free Stack</a><a href="#workflows">Workflows</a>
+    </div>
+    <a class="nav-cta" href="#app">Launch App</a>
+  </nav>
+
+  <main>
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="eyebrow"><span class="pulse"></span> Free full-stack mode live</div>
+          <h1>Social Media<br><span class="green">Automation</span><br>Without Paid Tools</h1>
+          <p class="hero-copy">
+            PostBot is now a complete app: onboarding, customer CRM, content generation, scheduling,
+            simulated publishing, weekly reports, support replies, outreach scoring, and exports.
+            It runs with Node.js and local JSON storage, so the core product costs ₹0 to operate.
+          </p>
+          <div class="hero-actions">
+            <a class="btn-primary" href="#app">Open Dashboard</a>
+            <button class="btn-secondary" id="seed-week-btn">Generate Week</button>
+            <button class="btn-secondary" id="automation-run-btn">Run Automation</button>
+            <a class="btn-ghost" href="/api/export" target="_blank" rel="noreferrer">Export JSON</a>
+          </div>
+          <div class="hero-metrics">
+            <div class="mini-stat"><span class="card-label">Core cost</span><strong>₹0</strong></div>
+            <div class="mini-stat"><span class="card-label">Setup</span><strong>No keys</strong></div>
+            <div class="mini-stat"><span class="card-label">Ownership</span><strong>JSON export</strong></div>
+          </div>
+        </div>
+        <div class="hero-panel">
+          <div class="terminal">
+            <div class="terminal-line"><span>booting free stack</span><span class="status-pill">online</span></div>
+            <div class="terminal-line"><span>database</span><span>JSON file</span></div>
+            <div class="terminal-line"><span>ai copy</span><span>local engine</span></div>
+            <div class="terminal-line"><span>publishing</span><span>simulation + Buffer-ready</span></div>
+            <div class="terminal-line"><span>emails</span><span>Resend-ready / local preview</span></div>
+            <div class="terminal-line"><span>payments</span><span>Razorpay-ready</span></div>
+            <div class="terminal-line"><span>workflows</span><span>n8n exports included</span></div>
+            <div class="terminal-line"><span>monthly software cost</span><span class="green">₹0</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="container">
+        <div class="section-head">
+          <div><div class="eyebrow">Competitor-killer feature set</div><h2>One Free App For The Whole Operating System</h2></div>
+          <p class="section-sub">Most competitors solve one slice: scheduling, writing, forms, automations, or reports. This version combines the full SMB workflow and keeps optional paid APIs outside the core loop.</p>
+        </div>
+        <div class="features">
+          <div class="feature"><div class="num">01</div><h3>AI-Style Content Engine</h3><p>Creates platform-specific captions, hashtags, image prompts, and calendar slots without requiring an API key.</p></div>
+          <div class="feature"><div class="num">02</div><h3>Customer CRM</h3><p>Captures niche, tone, audience, platforms, score, schedule, status, and notes for every business.</p></div>
+          <div class="feature"><div class="num">03</div><h3>Publishing Simulator</h3><p>Queues posts, marks them as published, and creates realistic metrics for demos and weekly reports.</p></div>
+          <div class="feature"><div class="num">04</div><h3>Reports</h3><p>Generates weekly performance summaries with recommendations and top-post tracking.</p></div>
+          <div class="feature"><div class="num">05</div><h3>Support Bot</h3><p>Answers normal requests and escalates sensitive refund, cancellation, urgent, or broken-flow tickets.</p></div>
+          <div class="feature"><div class="num">06</div><h3>Outreach Scoring</h3><p>Scores local leads and writes a pitch so you can prioritize prospects without a paid CRM.</p></div>
+          <div class="feature"><div class="num">07</div><h3>Free Integrations Path</h3><p>Keeps the original n8n, Supabase, Groq, Resend, Buffer, Razorpay, and WhatsApp setup files available.</p></div>
+          <div class="feature"><div class="num">08</div><h3>Vendor-Lock-Free Export</h3><p>Every record is available as JSON for migration, backup, or automation.</p></div>
+          <div class="feature"><div class="num">09</div><h3>Zero Dependency Backend</h3><p>The server uses only built-in Node.js modules, reducing install failures and keeping deployment simple.</p></div>
+          <div class="feature"><div class="num">10</div><h3>Campaign Planner</h3><p>Turns each customer into a 30/60/90-day growth sprint with KPIs, milestones, and execution tasks.</p></div>
+          <div class="feature"><div class="num">11</div><h3>Task Board</h3><p>Tracks founder, content, sales, and support work so the business can run without another paid tool.</p></div>
+          <div class="feature"><div class="num">12</div><h3>Payment Link Simulator</h3><p>Drafts zero-cost local payment records that can later map to Razorpay or manual UPI collection.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="app">
+      <div class="container">
+        <div class="section-head">
+          <div><div class="eyebrow">Live app</div><h2>PostBot Command Center</h2></div>
+          <p class="section-sub">Create customers, generate content, publish demos, score leads, answer support, and export data.</p>
+        </div>
+        <div class="cards" id="stats-cards"></div>
+        <div class="app-shell" style="margin-top:1rem">
+          <aside class="tabs" id="tabs">
+            <button class="tab active" data-view="overview">Overview <span>01</span></button>
+            <button class="tab" data-view="onboarding">Onboarding <span>02</span></button>
+            <button class="tab" data-view="content">Content <span>03</span></button>
+            <button class="tab" data-view="strategy">Strategy <span>04</span></button>
+            <button class="tab" data-view="outreach">Outreach <span>05</span></button>
+            <button class="tab" data-view="campaigns">Campaigns <span>06</span></button>
+            <button class="tab" data-view="tasks">Tasks <span>07</span></button>
+            <button class="tab" data-view="payments">Payments <span>08</span></button>
+            <button class="tab" data-view="support">Support <span>09</span></button>
+            <button class="tab" data-view="reports">Reports <span>10</span></button>
+            <button class="tab" data-view="export">Export <span>11</span></button>
+          </aside>
+          <div class="stack">
+            <section class="view active" id="view-overview">
+              <div class="grid-2"><div class="panel"><h3>Customers</h3><div class="list" id="customers-list" style="margin-top:1rem"></div></div><div class="panel"><h3>Analytics</h3><div id="analytics-panel" style="margin-top:1rem"></div></div></div>
+              <div class="grid-2" style="margin-top:1rem"><div class="panel"><h3>Upcoming Calendar</h3><div class="list" id="calendar-list" style="margin-top:1rem"></div></div><div class="panel"><h3>Activity</h3><div class="list" id="activity-list" style="margin-top:1rem"></div></div></div>
+            </section>
+            <section class="view" id="view-onboarding">
+              <div class="grid-2">
+                <div class="panel">
+                  <h3>Onboard A Business</h3><p class="muted">Creates a customer and starter content instantly.</p>
+                  <form id="customer-form" style="margin-top:1rem">
+                    <label>Business name <input name="business_name" required placeholder="e.g. Mumbai Dental Studio"></label>
+                    <label>Owner name <input name="owner_name" placeholder="e.g. Priya"></label>
+                    <label>Email <input name="email" required type="email" placeholder="owner@example.com"></label>
+                    <label>Phone <input name="phone" placeholder="+91 ..."></label>
+                    <label>City <input name="city" placeholder="Mumbai, Pune, Jaipur..."></label>
+                    <label>Niche <input name="niche" required placeholder="dental clinic, salon, gym..."></label>
+                    <label>Target audience <input name="target_audience" required placeholder="young professionals in Mumbai"></label>
+                    <label>Tone <select name="tone"><option>friendly</option><option>professional</option><option>luxury</option><option>funny</option><option>bold</option></select></label>
+                    <div><div class="card-label" style="margin-bottom:0.4rem">Platforms</div><div class="check-grid">
+                      <label class="check"><input type="checkbox" name="platforms" value="instagram" checked> Instagram</label>
+                      <label class="check"><input type="checkbox" name="platforms" value="facebook" checked> Facebook</label>
+                      <label class="check"><input type="checkbox" name="platforms" value="linkedin" checked> LinkedIn</label>
+                      <label class="check"><input type="checkbox" name="platforms" value="x"> X</label>
+                    </div></div>
+                    <button class="btn-primary" type="submit">Create Customer + Posts</button>
+                  </form>
+                </div>
+                <div class="panel">
+                  <h3>Instant Competitor Audit</h3><p class="muted">Shows why the free stack can replace a bundle of paid tools.</p>
+                  <form id="audit-form" style="margin-top:1rem">
+                    <label>Business <input name="business_name" value="Bangalore Cloud Kitchen"></label>
+                    <label>Email <input name="email" type="email" value="audit@example.com"></label>
+                    <label>Niche <input name="niche" value="cloud kitchen"></label>
+                    <label>Target audience <input name="target_audience" value="late-night food buyers"></label>
+                    <button class="btn-ghost" type="submit">Run Audit</button>
+                  </form>
+                  <pre id="audit-output" style="margin-top:1rem">Run an audit to see recommendations.</pre>
+                </div>
+              </div>
+            </section>
+            <section class="view" id="view-content"><div class="panel"><div class="item-head"><div><h3>Content Queue</h3><p class="muted">Generate, edit, and simulate publishing.</p></div><button class="btn-primary" id="generate-all-btn">Generate 7 Days For Active Customers</button></div><div class="list" id="posts-list" style="margin-top:1rem"></div></div></section>
+            <section class="view" id="view-strategy">
+              <div class="grid-2">
+                <div class="panel">
+                  <h3>Growth Strategy</h3><p class="muted">Creates a 30-day plan from customer and content data.</p>
+                  <div id="strategy-actions" style="margin-top:1rem"></div>
+                  <pre id="strategy-output" class="copy-block" style="margin-top:1rem">Choose a customer to generate a free-stack strategy.</pre>
+                </div>
+                <div class="panel">
+                  <h3>Copy Kit Generator</h3><p class="muted">Free local bios, DMs, email subjects, reels, and hashtags.</p>
+                  <form id="copykit-form" style="margin-top:1rem">
+                    <label>Business <input name="business_name" value="Jaipur Glow Studio"></label>
+                    <label>City <input name="city" value="Jaipur"></label>
+                    <label>Niche <input name="niche" value="beauty salon"></label>
+                    <label>Target audience <input name="target_audience" value="busy professionals"></label>
+                    <label>Tone <select name="tone"><option>friendly</option><option>professional</option><option>luxury</option><option>funny</option><option>bold</option></select></label>
+                    <button class="btn-ghost" type="submit">Generate Copy Kit</button>
+                  </form>
+                  <pre id="copykit-output" class="copy-block" style="margin-top:1rem">Generate a copy kit to preview reusable assets.</pre>
+                </div>
+              </div>
+            </section>
+            <section class="view" id="view-outreach">
+              <div class="grid-2"><div class="panel"><h3>Score A Lead</h3><form id="lead-form" style="margin-top:1rem">
+                <label>Business <input name="business_name" required placeholder="e.g. Delhi Yoga House"></label><label>Email <input name="email" type="email" placeholder="lead@example.com"></label><label>Phone <input name="phone" placeholder="+91 ..."></label><label>Instagram <input name="instagram" placeholder="@handle"></label><label>City <input name="city" placeholder="Delhi"></label><label>Niche <input name="niche" placeholder="yoga studio"></label><label class="check"><input type="checkbox" name="consent"> Lead has opted in for follow-up</label><button class="btn-primary" type="submit">Score Lead</button>
+              </form></div><div class="panel"><h3>Lead Pipeline</h3><div class="list" id="leads-list" style="margin-top:1rem"></div></div></div>
+            </section>
+            <section class="view" id="view-campaigns">
+              <div class="grid-2"><div class="panel"><h3>Launch Campaign</h3><form id="campaign-form" style="margin-top:1rem">
+                <label>Customer <select name="customer_id" id="campaign-customer"></select></label><label>Name <input name="name" placeholder="30-day local growth sprint"></label><label>Goal <input name="goal" value="Generate qualified local enquiries"></label><label>Offer <input name="offer" value="Free 10-minute social growth audit"></label><label>Days <input name="days" type="number" min="7" max="90" value="30"></label><button class="btn-primary" type="submit">Create Campaign + Tasks</button>
+              </form></div><div class="panel"><h3>Campaigns</h3><div class="list" id="campaigns-list" style="margin-top:1rem"></div></div></div>
+            </section>
+            <section class="view" id="view-tasks">
+              <div class="grid-2"><div class="panel"><h3>Add Task</h3><form id="task-form" style="margin-top:1rem">
+                <label>Title <input name="title" required placeholder="Review top post and reuse as Reel"></label><label>Owner <input name="owner" value="founder"></label><label>Priority <select name="priority"><option>medium</option><option>high</option><option>low</option></select></label><label>Status <select name="status"><option>open</option><option>doing</option><option>done</option><option>blocked</option></select></label><button class="btn-primary" type="submit">Add Task</button>
+              </form></div><div class="panel"><h3>Task Board</h3><div class="kanban" id="task-board" style="margin-top:1rem"></div></div></div>
+            </section>
+            <section class="view" id="view-payments">
+              <div class="grid-2"><div class="panel"><h3>Draft Payment Link</h3><form id="payment-form" style="margin-top:1rem">
+                <label>Customer <select name="customer_id" id="payment-customer"></select></label><label>Amount INR <input name="amount_inr" type="number" min="0" value="6999"></label><label>Due in days <input name="due_days" type="number" min="1" max="45" value="7"></label><label>Note <input name="note" placeholder="Monthly PostBot service"></label><button class="btn-primary" type="submit">Create Payment Record</button>
+              </form></div><div class="panel"><h3>Payment Pipeline</h3><div class="list" id="payments-list" style="margin-top:1rem"></div></div></div>
+            </section>
+            <section class="view" id="view-support">
+              <div class="grid-2"><div class="panel"><h3>Support Auto-Reply</h3><form id="support-form" style="margin-top:1rem">
+                <label>Customer email <input name="email" type="email" required value="customer@example.com"></label><label>Subject <input name="subject" required value="Need help with my posts"></label><label>Message <textarea name="message" required>Can you check why my content queue is not changing?</textarea></label><button class="btn-primary" type="submit">Draft Reply</button>
+              </form></div><div class="panel"><h3>Tickets</h3><div class="list" id="tickets-list" style="margin-top:1rem"></div></div></div>
+            </section>
+            <section class="view" id="view-reports"><div class="panel"><div class="item-head"><div><h3>Weekly Reports</h3><p class="muted">Generate a report from queued/published content and metrics.</p></div><div id="report-actions"></div></div><div class="list" id="reports-list" style="margin-top:1rem"></div></div></section>
+            <section class="view" id="view-export"><div class="panel"><div class="item-head"><div><h3>Portable Data Export</h3><p class="muted">No lock-in. Copy JSON or open the raw endpoint.</p></div><a class="btn-ghost" href="/api/export" target="_blank" rel="noreferrer">Open Raw JSON</a></div><pre id="export-output">Loading...</pre></div></section>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="free-stack">
+      <div class="container">
+        <div class="section-head"><div><div class="eyebrow">All free core</div><h2>Optional APIs, Not Required APIs</h2></div><p class="section-sub">The app works locally first. If you want production automation later, use the included free-tier setup guides and n8n workflow exports.</p></div>
+        <div class="grid-3" id="competitor-list"></div>
+      </div>
+    </section>
+
+    <section id="workflows">
+      <div class="container"><div class="panel"><h2>Included Workflow Assets</h2><p class="section-sub">The original package still includes seven n8n workflow JSON files and a Supabase schema. Use them when you are ready to connect free external accounts.</p><div class="tag-list" style="margin-top:1.2rem"><span class="tag green">01 onboarding + payment</span><span class="tag green">02 Razorpay webhook</span><span class="tag green">03 daily content</span><span class="tag green">04 weekly reports</span><span class="tag green">05 cold outreach</span><span class="tag green">06 support reply</span><span class="tag green">07 WhatsApp outreach</span><span class="tag blue">Supabase schema</span><span class="tag blue">Setup guide</span></div></div></div>
+    </section>
+  </main>
+
+  <footer><div class="container">PostBot AI India · Free full-stack local mode · Built with Node.js, JSON storage, and optional n8n/Supabase/Groq/Resend/Buffer/Razorpay workflows.</div></footer>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const state = { dashboard: null, loading: false };
+    const $ = selector => document.querySelector(selector);
+    const $$ = selector => [...document.querySelectorAll(selector)];
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[char]));
+    }
+    function toast(message) {
+      const el = $('#toast');
+      el.textContent = message;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 3200);
+    }
+    function setBusy(isBusy) {
+      state.loading = isBusy;
+      $$('button').forEach(button => { button.disabled = isBusy; });
+    }
+    async function api(path, options = {}) {
+      const res = await fetch(path, { headers: { accept: 'application/json', 'content-type': 'application/json' }, ...options, body: options.body ? JSON.stringify(options.body) : undefined });
+      const text = await res.text();
+      let body = {};
+      try { body = text ? JSON.parse(text) : {}; } catch { body = { error: text || 'Invalid server response' }; }
+      if (!res.ok) throw new Error(body.error || `Request failed (${res.status})`);
+      return body;
+    }
+    function formData(form) {
+      const data = Object.fromEntries(new FormData(form).entries());
+      data.platforms = new FormData(form).getAll('platforms');
+      return data;
+    }
+    function item(title, body, tags = '', actions = '') {
+      return `<div class="item"><div class="item-head"><div><h3 style="font-size:1.35rem">${escapeHtml(title)}</h3><div class="muted">${body}</div></div>${actions}</div>${tags ? `<div class="tag-list">${tags}</div>` : ''}</div>`;
+    }
+    function emptyNotice(message) { return `<div class="notice">${escapeHtml(message)}</div>`; }
+    function tagClass(value) {
+      if (value === 'posted' || value === 'active' || value === 'auto_replied') return 'green';
+      if (value === 'failed' || value === 'cancelled') return 'danger';
+      return 'warn';
+    }
+    function showSkeletons() {
+      ['customers-list', 'activity-list', 'posts-list', 'leads-list', 'tickets-list', 'reports-list', 'campaigns-list', 'payments-list'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = '<div class="skeleton"></div><div class="skeleton"></div>';
+      });
+      const board = $('#task-board');
+      if (board) board.innerHTML = '<div class="skeleton"></div><div class="skeleton"></div>';
+    }
+    function renderStats(stats) {
+      const cards = [['Active Customers', stats.active, `${stats.customers} total customers`], ['Queued Posts', stats.queued_posts, `${stats.posted_posts} already published`], ['Simulated Reach', stats.simulated_reach, `${stats.simulated_likes} likes tracked`], ['Automation Score', `${stats.automation_score}%`, stats.monthly_cost]];
+      $('#stats-cards').innerHTML = cards.map(([label, value, sub]) => `<div class="card"><div class="card-label">${escapeHtml(label)}</div><div class="card-value">${escapeHtml(value)}</div><small>${escapeHtml(sub)}</small></div>`).join('');
+    }
+    function renderCustomers(customers) {
+      $('#customers-list').innerHTML = customers.length ? customers.map(c => item(
+        c.business_name,
+        `${escapeHtml(c.niche)} · ${escapeHtml(c.city || 'India')} · ${escapeHtml(c.target_audience)} · ${escapeHtml(c.email)}`,
+        `<span class="tag ${tagClass(c.status)}">${escapeHtml(c.status)}</span><span class="tag blue">${escapeHtml(c.score)}/100 fit</span>${c.platforms.map(p => `<span class="tag">${escapeHtml(p)}</span>`).join('')}`,
+        `<button class="btn-ghost" data-generate="${escapeHtml(c.id)}">Generate</button><button class="btn-secondary" data-strategy="${escapeHtml(c.id)}">Strategy</button>`
+      )).join('') : emptyNotice('No customers yet. Add one in Onboarding.');
+      $('#report-actions').innerHTML = customers.length ? `<button class="btn-primary" data-report="${escapeHtml(customers[0].id)}">Generate Latest Customer Report</button>` : '';
+      $('#strategy-actions').innerHTML = customers.length ? customers.map(c => `<button class="btn-ghost" data-strategy="${escapeHtml(c.id)}">${escapeHtml(c.business_name)}</button>`).join(' ') : emptyNotice('No customers available.');
+      ['campaign-customer', 'payment-customer'].forEach(id => {
+        const select = document.getElementById(id);
+        if (select) select.innerHTML = customers.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.business_name)}</option>`).join('');
+      });
+    }
+    function renderPosts(posts) {
+      $('#posts-list').innerHTML = posts.length ? posts.map(p => item(
+        `${String(p.platform).toUpperCase()} · ${p.status}`,
+        `<div>${escapeHtml(p.content).replace(/\n/g, '<br>')}</div><div class="muted" style="margin-top:.5rem">${escapeHtml(p.hashtags)}</div>`,
+        `<span class="tag ${tagClass(p.status)}">${escapeHtml(p.status)}</span><span class="tag">${new Date(p.scheduled_at).toLocaleString()}</span><span class="tag blue">reach ${escapeHtml(p.metrics?.reach || 0)}</span>`,
+        p.status === 'queued' ? `<button class="btn-primary" data-publish="${escapeHtml(p.id)}">Publish</button>` : ''
+      )).join('') : emptyNotice('No posts yet. Generate content for an active customer.');
+    }
+    function renderLeads(leads) {
+      $('#leads-list').innerHTML = leads.length ? leads.map(l => item(l.business_name, `${escapeHtml(l.pitch)}<br><span class="muted">${escapeHtml(l.next_step || '')}</span><br><span class="muted">${escapeHtml(l.email || l.phone || l.instagram || 'manual contact')}</span>`, `<span class="tag ${l.score >= 75 ? 'green' : 'warn'}">${escapeHtml(l.score)}/100</span><span class="tag blue">${escapeHtml(l.channel)}</span><span class="tag ${l.consent ? 'green' : 'warn'}">${escapeHtml(l.status)}</span><span class="tag">${escapeHtml(l.city || 'India')}</span>`)).join('') : emptyNotice('No leads scored yet.');
+    }
+    function renderTickets(tickets) {
+      $('#tickets-list').innerHTML = tickets.length ? tickets.map(t => item(t.subject, `<strong>Reply:</strong> ${escapeHtml(t.ai_reply)}<br><span class="muted">${escapeHtml(t.customer_email)}</span>`, `<span class="tag ${tagClass(t.status)}">${escapeHtml(t.status)}</span>`)).join('') : emptyNotice('No support tickets yet.');
+    }
+    function renderReports(reports) {
+      $('#reports-list').innerHTML = reports.length ? reports.map(r => item(`Report · ${r.report_date}`, `${escapeHtml(r.summary)}<br><br>${r.recommendations.map(x => `- ${escapeHtml(x)}`).join('<br>')}`, `<span class="tag green">${escapeHtml(r.metrics.posts)} posts</span><span class="tag blue">${escapeHtml(r.metrics.reach)} reach</span><span class="tag">${escapeHtml(r.metrics.queued)} queued</span>`)).join('') : emptyNotice('No reports yet. Generate one from the Reports tab.');
+    }
+    function renderCampaigns(campaigns) {
+      $('#campaigns-list').innerHTML = campaigns.length ? campaigns.map(c => item(
+        c.name,
+        `${escapeHtml(c.goal)}<br><span class="muted">${escapeHtml(c.offer)} · ${escapeHtml(c.budget)}</span>`,
+        `<span class="tag green">${escapeHtml(c.status)}</span><span class="tag blue">${escapeHtml(c.kpis.target_posts)} posts</span><span class="tag">${escapeHtml(c.kpis.target_leads)} leads</span>`
+      )).join('') : emptyNotice('No campaigns yet. Create one from a customer.');
+    }
+    function renderTasks(tasks) {
+      const statuses = ['open', 'doing', 'blocked', 'done'];
+      $('#task-board').innerHTML = statuses.map(status => {
+        const cards = tasks.filter(t => t.status === status).map(t => `<div class="task-card"><strong>${escapeHtml(t.title)}</strong><div class="muted">${escapeHtml(t.owner)} · ${escapeHtml(t.priority)}</div>${status !== 'done' ? `<button class="btn-ghost" data-task-done="${escapeHtml(t.id)}">Mark Done</button>` : ''}</div>`).join('');
+        return `<div class="kanban-column"><h4>${escapeHtml(status)}</h4>${cards || '<div class="muted">Empty</div>'}</div>`;
+      }).join('');
+    }
+    function renderPayments(payments) {
+      $('#payments-list').innerHTML = payments.length ? payments.map(p => item(
+        `${p.business_name} · ₹${Number(p.amount_inr || 0).toLocaleString('en-IN')}`,
+        `${escapeHtml(p.note)}<br><span class="muted">${escapeHtml(p.email)} · due ${new Date(p.due_at).toLocaleDateString()}</span><br><span class="muted">${escapeHtml(p.link)}</span>`,
+        `<span class="tag ${p.status === 'paid' ? 'green' : 'warn'}">${escapeHtml(p.status)}</span>`,
+        p.status !== 'paid' ? `<button class="btn-primary" data-payment-paid="${escapeHtml(p.id)}">Mark Paid</button>` : ''
+      )).join('') : emptyNotice('No payment records yet.');
+    }
+    function renderActivity(activity) {
+      $('#activity-list').innerHTML = activity.length ? activity.map(a => item(a.type, `${escapeHtml(a.message)}<br><span class="muted">${new Date(a.created_at).toLocaleString()}</span>`, `<span class="tag">${escapeHtml(a.type)}</span>`)).join('') : emptyNotice('No activity yet.');
+    }
+    function renderCompetitors(competitors) {
+      $('#competitor-list').innerHTML = competitors.map(c => `<div class="feature"><div class="num">${escapeHtml(c.cost)}</div><h3>${escapeHtml(c.name)}</h3><p>${escapeHtml(c.gap)}</p></div>`).join('');
+    }
+    function renderAnalytics(analytics) {
+      if (!analytics) return;
+      $('#analytics-panel').innerHTML = `<div class="mini-grid"><div class="mini-stat"><span class="card-label">Reach</span><strong>${escapeHtml(analytics.total_reach)}</strong></div><div class="mini-stat"><span class="card-label">Engagement</span><strong>${escapeHtml(analytics.engagement_rate)}%</strong></div></div><div class="list" style="margin-top:.75rem">${analytics.by_platform.map(p => item(p.platform, `${escapeHtml(p.posted || 0)} posted · ${escapeHtml(p.queued || 0)} queued`, `<span class="tag blue">${escapeHtml(p.reach)} reach</span>`)).join('') || emptyNotice('No platform analytics yet.')}</div>`;
+    }
+    function renderCalendar(calendar) {
+      $('#calendar-list').innerHTML = calendar?.length ? calendar.slice(0, 8).map(c => item(`${c.business_name} · ${String(c.platform).toUpperCase()}`, escapeHtml(c.preview), `<span class="tag">${new Date(c.scheduled_at).toLocaleString()}</span>`)).join('') : emptyNotice('No upcoming queued posts.');
+    }
+    function renderExport() { $('#export-output').textContent = JSON.stringify(state.dashboard, null, 2); }
+    async function loadDashboard() {
+      try {
+        state.dashboard = await api('/api/dashboard');
+        renderStats(state.dashboard.stats); renderCustomers(state.dashboard.customers); renderPosts(state.dashboard.posts); renderLeads(state.dashboard.outreach); renderAnalytics(state.dashboard.analytics); renderCalendar(state.dashboard.calendar);
+        renderTickets(state.dashboard.support_tickets); renderReports(state.dashboard.reports); renderCampaigns(state.dashboard.campaigns); renderTasks(state.dashboard.tasks); renderPayments(state.dashboard.payments); renderActivity(state.dashboard.activity); renderCompetitors(state.dashboard.competitors); renderExport();
+      } catch (error) {
+        toast(error.message);
+        $('#stats-cards').innerHTML = '';
+        ['customers-list', 'activity-list', 'posts-list', 'leads-list', 'tickets-list', 'reports-list', 'campaigns-list', 'payments-list'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.innerHTML = emptyNotice('Could not load data. Make sure the Node server is running.');
+        });
+      }
+    }
+    function bindTabs() {
+      $('#tabs').addEventListener('click', event => {
+        const tab = event.target.closest('.tab');
+        if (!tab) return;
+        $$('.tab').forEach(t => t.classList.remove('active'));
+        $$('.view').forEach(v => v.classList.remove('active'));
+        tab.classList.add('active');
+        $(`#view-${tab.dataset.view}`).classList.add('active');
+        if (tab.dataset.view === 'export') renderExport();
+      });
+    }
+    function bindActions() {
+      document.addEventListener('click', async event => {
+        const publish = event.target.closest('[data-publish]');
+        const generate = event.target.closest('[data-generate]');
+        const report = event.target.closest('[data-report]');
+        const strategy = event.target.closest('[data-strategy]');
+        const taskDone = event.target.closest('[data-task-done]');
+        const paymentPaid = event.target.closest('[data-payment-paid]');
+        try {
+          if (publish) { setBusy(true); await api(`/api/posts/${publish.dataset.publish}/publish`, { method: 'POST' }); toast('Post published in simulation mode.'); await loadDashboard(); }
+          if (generate) { setBusy(true); await api('/api/posts/generate', { method: 'POST', body: { customer_id: generate.dataset.generate, days: 3 } }); toast('Generated 3 days of content.'); await loadDashboard(); }
+          if (report) { setBusy(true); await api(`/api/reports/weekly/${report.dataset.report}`); toast('Weekly report generated.'); await loadDashboard(); }
+          if (strategy) { setBusy(true); const result = await api(`/api/customers/${strategy.dataset.strategy}/strategy`); $('#strategy-output').textContent = JSON.stringify(result, null, 2); $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === 'strategy')); $$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-strategy')); toast('Strategy generated.'); }
+          if (taskDone) { setBusy(true); await api(`/api/tasks/${taskDone.dataset.taskDone}`, { method: 'PATCH', body: { status: 'done' } }); toast('Task completed.'); await loadDashboard(); }
+          if (paymentPaid) { setBusy(true); await api(`/api/payments/${paymentPaid.dataset.paymentPaid}`, { method: 'PATCH', body: { status: 'paid' } }); toast('Payment marked paid.'); await loadDashboard(); }
+        } catch (error) { toast(error.message); } finally { setBusy(false); }
+      });
+      $('#seed-week-btn').addEventListener('click', async () => { try { setBusy(true); await api('/api/calendar/generate', { method: 'POST', body: { days: 7 } }); toast('Generated a full week for all active customers.'); await loadDashboard(); } catch (error) { toast(error.message); } finally { setBusy(false); } });
+      $('#automation-run-btn').addEventListener('click', async () => { try { setBusy(true); const result = await api('/api/automation/run', { method: 'POST' }); toast(`Automation ran: ${result.generated_posts} generated, ${result.published_posts} published.`); await loadDashboard(); } catch (error) { toast(error.message); } finally { setBusy(false); } });
+      $('#generate-all-btn').addEventListener('click', async () => { try { setBusy(true); await api('/api/calendar/generate', { method: 'POST', body: { days: 7 } }); toast('Content calendar generated.'); await loadDashboard(); } catch (error) { toast(error.message); } finally { setBusy(false); } });
+      $('#customer-form').addEventListener('submit', async event => {
+        event.preventDefault();
+        try { setBusy(true); const result = await api('/api/customers', { method: 'POST', body: formData(event.target) }); toast(`${result.customer.business_name} onboarded.`); event.target.reset(); await loadDashboard(); } catch (error) { toast(error.message); } finally { setBusy(false); }
+      });
+      $('#lead-form').addEventListener('submit', async event => {
+        event.preventDefault();
+        try { setBusy(true); await api('/api/outreach', { method: 'POST', body: formData(event.target) }); toast('Lead scored.'); event.target.reset(); await loadDashboard(); } catch (error) { toast(error.message); } finally { setBusy(false); }
+      });
+      $('#campaign-form').addEventListener('submit', async event => {
+        event.preventDefault();
+        try { setBusy(true); await api('/api/campaigns', { method: 'POST', body: formData(event.target) }); toast('Campaign and tasks created.'); event.target.reset(); await loadDashboard(); } catch (error) { toast(error.message); } finally { setBusy(false); }
+      });
+      $('#task-form').addEventListener('submit', async event => {
+        event.preventDefault();
+        try { setBusy(true); await api('/api/tasks', { method: 'POST', body: formData(event.target) }); toast('Task added.'); event.target.reset(); await loadDashboard(); } catch (error) { toast(error.message); } finally { setBusy(false); }
+      });
+      $('#payment-form').addEventListener('submit', async event => {
+        event.preventDefault();
+        try { setBusy(true); await api('/api/payments', { method: 'POST', body: formData(event.target) }); toast('Payment record created.'); event.target.reset(); await loadDashboard(); } catch (error) { toast(error.message); } finally { setBusy(false); }
+      });
+      $('#support-form').addEventListener('submit', async event => {
+        event.preventDefault();
+        try { setBusy(true); await api('/api/support/reply', { method: 'POST', body: formData(event.target) }); toast('Support reply drafted.'); await loadDashboard(); } catch (error) { toast(error.message); } finally { setBusy(false); }
+      });
+      $('#audit-form').addEventListener('submit', async event => {
+        event.preventDefault();
+        try { setBusy(true); const result = await api('/api/competitor/audit', { method: 'POST', body: formData(event.target) }); $('#audit-output').textContent = JSON.stringify(result, null, 2); toast('Audit complete.'); } catch (error) { toast(error.message); } finally { setBusy(false); }
+      });
+      $('#copykit-form').addEventListener('submit', async event => {
+        event.preventDefault();
+        try { setBusy(true); const result = await api('/api/copykit', { method: 'POST', body: formData(event.target) }); $('#copykit-output').textContent = JSON.stringify(result, null, 2); toast('Copy kit generated.'); } catch (error) { toast(error.message); } finally { setBusy(false); }
+      });
+    }
+    showSkeletons(); bindTabs(); bindActions(); loadDashboard();
+  </script>
+</body>
+</html>

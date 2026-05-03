@@ -1,0 +1,148 @@
+{
+  "name": "06 - PostBot AI Customer Support (Auto-Reply)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "postbot-support",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "support-webhook",
+      "name": "Support Email Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300],
+      "notes": "Connect this to your Resend inbound email webhook OR trigger from a contact form on your site. Receives: customer_email, subject, message"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || $input.first().json;\nreturn [{\n  json: {\n    customer_email: body.customer_email || body.from || body.email || '',\n    subject:        body.subject || 'Support Request',\n    message:        body.message || body.text || body.body || ''\n  }\n}];"
+      },
+      "id": "parse-support",
+      "name": "Parse Support Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "customers",
+        "returnAll": false,
+        "limit": 1,
+        "filters": {
+          "conditions": [{ "keyName": "email", "keyValue": "={{ $json.customer_email }}" }]
+        }
+      },
+      "id": "lookup-customer",
+      "name": "Look Up Customer",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [680, 300],
+      "credentials": { "supabaseApi": { "id": "SUPABASE_CREDS", "name": "Supabase - PostBot" } }
+    },
+    {
+      "parameters": {
+        "jsCode": "const supportReq = $('Parse Support Request').first().json;\nconst customerArr = $input.all();\nconst customer = customerArr.length > 0 ? customerArr[0].json : null;\n\nconst customerContext = customer\n  ? `Customer Details:\n- Business Name: ${customer.business_name}\n- Plan: Pro (₹6,999/month)\n- Status: ${customer.status}\n- Platforms: ${(customer.platforms || []).join(', ')}\n- Posting Frequency: ${customer.posting_frequency}\n- Member Since: ${new Date(customer.created_at).toLocaleDateString('en-IN')}`\n  : 'Customer not found in database (may be a prospect)';\n\nconst prompt = `You are PostBot AI's friendly customer support agent for an Indian market social media automation service.\n\nService Details:\n- Product: PostBot AI - Fully automated social media posting\n- Price: ₹6,999/month\n- What it does: AI generates and posts daily content to Instagram, Facebook, LinkedIn automatically\n- Stack: n8n + Groq AI + Buffer + Supabase\n- Support email: hello@YOUR-DOMAIN.com\n\n${customerContext}\n\nCustomer's Message:\nSubject: ${supportReq.subject}\nMessage: ${supportReq.message}\n\nWrite a helpful, warm, professional reply in English (mix a little Hindi if appropriate like \"Namaste\" or \"dhanyawad\"). \n- Keep it concise (3-5 paragraphs max)\n- Actually solve their problem if you can\n- If it's a technical issue you can't resolve, say you'll escalate within 24 hours\n- End with an offer to help further\n- Sign as \"PostBot AI Support Team\"\n- Do NOT mention you are an AI\n\nReply:`;\n\nreturn [{\n  json: {\n    ...supportReq,\n    customer_name: customer?.owner_name || customer?.business_name || 'Valued Customer',\n    customer_status: customer?.status || 'unknown',\n    ai_prompt: prompt\n  }\n}];"
+      },
+      "id": "build-support-prompt",
+      "name": "Build Support AI Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"llama3-70b-8192\",\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"{{ $json.ai_prompt }}\"\n    }\n  ],\n  \"max_tokens\": 500,\n  \"temperature\": 0.5\n}",
+        "options": {}
+      },
+      "id": "groq-support",
+      "name": "Generate AI Reply (Groq)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [1120, 300],
+      "credentials": { "httpHeaderAuth": { "id": "GROQ_CREDS", "name": "Groq API Key" } }
+    },
+    {
+      "parameters": {
+        "jsCode": "const groqResponse = $input.first().json;\nconst supportData = $('Build Support AI Prompt').first().json;\nconst aiReply = groqResponse.choices?.[0]?.message?.content || 'Thank you for contacting us. We will get back to you shortly.';\n\nreturn [{\n  json: {\n    ...supportData,\n    ai_reply: aiReply\n  }\n}];"
+      },
+      "id": "extract-reply",
+      "name": "Extract AI Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1340, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.resend.com/emails",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"from\": \"PostBot AI Support <support@YOUR-DOMAIN.com>\",\n  \"to\": [\"{{ $json.customer_email }}\"],\n  \"reply_to\": \"support@YOUR-DOMAIN.com\",\n  \"subject\": \"Re: {{ $json.subject }}\",\n  \"html\": \"<div style='font-family:sans-serif;max-width:600px;color:#333;line-height:1.6;'><div style='background:#060608;color:#00ff88;padding:12px 20px;font-family:monospace;font-size:0.8rem;letter-spacing:1px;'>POSTBOT AI · SUPPORT</div><div style='padding:24px;border:1px solid #eee;border-top:none;'><p>{{ $json.ai_reply.replace(/\\n/g, '<br/>') }}</p><hr style='border:none;border-top:1px solid #eee;margin:24px 0;'/><p style='color:#999;font-size:0.8rem;'>PostBot AI Support Team<br/>Typically replies within minutes · 24/7 AI Support<br/><br/>Original message: {{ $json.message }}</p></div></div>\"\n}",
+        "options": {}
+      },
+      "id": "send-support-reply",
+      "name": "Send Auto-Reply to Customer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [1560, 300],
+      "credentials": { "httpHeaderAuth": { "id": "RESEND_CREDS", "name": "Resend API Key" } }
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "tableId": "support_tickets",
+        "dataToSend": "defineBelow",
+        "fieldsUi": {
+          "fieldValues": [
+            { "fieldId": "customer_email",  "fieldValue": "={{ $json.customer_email }}" },
+            { "fieldId": "subject",         "fieldValue": "={{ $json.subject }}" },
+            { "fieldId": "message",         "fieldValue": "={{ $json.message }}" },
+            { "fieldId": "ai_reply",        "fieldValue": "={{ $json.ai_reply }}" },
+            { "fieldId": "status",          "fieldValue": "auto_replied" }
+          ]
+        }
+      },
+      "id": "log-ticket",
+      "name": "Log Ticket in Supabase",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [1780, 300],
+      "credentials": { "supabaseApi": { "id": "SUPABASE_CREDS", "name": "Supabase - PostBot" } }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ \"success\": true }"
+      },
+      "id": "respond-support",
+      "name": "Respond OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [2000, 300]
+    }
+  ],
+  "connections": {
+    "Support Email Webhook":   { "main": [[{ "node": "Parse Support Request",     "type": "main", "index": 0 }]] },
+    "Parse Support Request":   { "main": [[{ "node": "Look Up Customer",           "type": "main", "index": 0 }]] },
+    "Look Up Customer":        { "main": [[{ "node": "Build Support AI Prompt",    "type": "main", "index": 0 }]] },
+    "Build Support AI Prompt": { "main": [[{ "node": "Generate AI Reply (Groq)",   "type": "main", "index": 0 }]] },
+    "Generate AI Reply (Groq)":{ "main": [[{ "node": "Extract AI Reply",           "type": "main", "index": 0 }]] },
+    "Extract AI Reply":        { "main": [[{ "node": "Send Auto-Reply to Customer","type": "main", "index": 0 }]] },
+    "Send Auto-Reply to Customer": { "main": [[{ "node": "Log Ticket in Supabase", "type": "main", "index": 0 }]] },
+    "Log Ticket in Supabase":  { "main": [[{ "node": "Respond OK",                 "type": "main", "index": 0 }]] }
+  },
+  "active": true,
+  "settings": { "executionOrder": "v1" },
+  "tags": ["postbot"]
+}

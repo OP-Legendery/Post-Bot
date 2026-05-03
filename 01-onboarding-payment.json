@@ -1,0 +1,170 @@
+{
+  "name": "01 - PostBot Onboarding + Payment (Razorpay India)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "postbot-onboarding",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-trigger",
+      "name": "Typebot Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300],
+      "notes": "This URL goes into Typebot as a webhook at the END of your onboarding flow."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse and clean data from Typebot\nconst body = $input.first().json.body || $input.first().json;\n\nconst customer = {\n  business_name:    body.business_name   || body['Business Name']    || 'Unknown Business',\n  owner_name:       body.owner_name      || body['Your Name']         || '',\n  email:            body.email           || body['Email Address']     || '',\n  phone:            body.phone           || body['Phone Number']      || '',\n  niche:            body.niche           || body['Business Type']     || '',\n  tone:             body.tone            || body['Tone']              || 'professional',\n  target_audience:  body.target_audience || body['Target Audience']   || '',\n  brand_colors:     body.brand_colors    || body['Brand Colors']      || '',\n  platforms:        body.platforms       ? (Array.isArray(body.platforms) ? body.platforms : body.platforms.split(',').map(p => p.trim())) : ['instagram'],\n  posting_frequency: body.posting_frequency || body['Posting Frequency'] || 'daily',\n  plan:             'pro',\n  plan_price_paise: 699900,   // ₹6,999 in paise (Razorpay uses paise)\n  plan_price_inr:   6999,\n  status: 'pending'\n};\n\nif (!customer.email) {\n  throw new Error('No email address provided by customer');\n}\n\nreturn [{ json: customer }];"
+      },
+      "id": "parse-data",
+      "name": "Parse Typebot Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "tableId": "customers",
+        "conflictColumns": "email",
+        "dataToSend": "defineBelow",
+        "fieldsUi": {
+          "fieldValues": [
+            { "fieldId": "business_name",    "fieldValue": "={{ $json.business_name }}" },
+            { "fieldId": "owner_name",        "fieldValue": "={{ $json.owner_name }}" },
+            { "fieldId": "email",             "fieldValue": "={{ $json.email }}" },
+            { "fieldId": "phone",             "fieldValue": "={{ $json.phone }}" },
+            { "fieldId": "niche",             "fieldValue": "={{ $json.niche }}" },
+            { "fieldId": "tone",              "fieldValue": "={{ $json.tone }}" },
+            { "fieldId": "target_audience",   "fieldValue": "={{ $json.target_audience }}" },
+            { "fieldId": "brand_colors",      "fieldValue": "={{ $json.brand_colors }}" },
+            { "fieldId": "platforms",         "fieldValue": "={{ $json.platforms }}" },
+            { "fieldId": "posting_frequency", "fieldValue": "={{ $json.posting_frequency }}" },
+            { "fieldId": "plan",              "fieldValue": "pro" },
+            { "fieldId": "plan_price_paise",  "fieldValue": "={{ $json.plan_price_paise }}" },
+            { "fieldId": "status",            "fieldValue": "pending" }
+          ]
+        }
+      },
+      "id": "save-to-supabase",
+      "name": "Save Customer to Supabase",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [680, 300],
+      "credentials": { "supabaseApi": { "id": "SUPABASE_CREDS", "name": "Supabase - PostBot" } }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.razorpay.com/v1/payment_links",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"amount\": 699900,\n  \"currency\": \"INR\",\n  \"accept_partial\": false,\n  \"description\": \"PostBot AI - Monthly Social Media Automation\",\n  \"customer\": {\n    \"name\": \"{{ $json.owner_name || $json.business_name }}\",\n    \"email\": \"{{ $json.email }}\",\n    \"contact\": \"{{ $json.phone }}\"\n  },\n  \"notify\": {\n    \"sms\": true,\n    \"email\": true\n  },\n  \"reminder_enable\": true,\n  \"notes\": {\n    \"business_name\": \"{{ $json.business_name }}\",\n    \"customer_email\": \"{{ $json.email }}\"\n  },\n  \"callback_url\": \"https://YOUR-DOMAIN.com/payment-success\",\n  \"callback_method\": \"get\"\n}",
+        "options": {}
+      },
+      "id": "create-razorpay-link",
+      "name": "Create Razorpay Payment Link",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [900, 300],
+      "credentials": { "httpBasicAuth": { "id": "RAZORPAY_CREDS", "name": "Razorpay API" } },
+      "notes": "HTTP Basic Auth: Username = rzp_live_YOUR_KEY_ID, Password = YOUR_KEY_SECRET"
+    },
+    {
+      "parameters": {
+        "jsCode": "const customer = $('Parse Typebot Data').first().json;\nconst razorpayResponse = $input.first().json;\n\nreturn [{\n  json: {\n    ...customer,\n    razorpay_payment_link_id: razorpayResponse.id,\n    payment_url: razorpayResponse.short_url\n  }\n}];"
+      },
+      "id": "merge-data",
+      "name": "Merge Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1120, 300]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "customers",
+        "filters": {
+          "conditions": [{ "keyName": "email", "keyValue": "={{ $json.email }}" }]
+        },
+        "dataToSend": "defineBelow",
+        "fieldsUi": {
+          "fieldValues": [
+            { "fieldId": "razorpay_payment_link_id", "fieldValue": "={{ $json.razorpay_payment_link_id }}" }
+          ]
+        }
+      },
+      "id": "save-payment-link",
+      "name": "Save Payment Link ID",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [1340, 300],
+      "credentials": { "supabaseApi": { "id": "SUPABASE_CREDS", "name": "Supabase - PostBot" } }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.resend.com/emails",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"from\": \"PostBot AI <hello@YOUR-DOMAIN.com>\",\n  \"to\": [\"{{ $json.email }}\"],\n  \"subject\": \"🚀 आपका PostBot AI अकाउंट तैयार है — पेमेंट करें और शुरू करें\",\n  \"html\": \"<div style='font-family:sans-serif;max-width:600px;margin:0 auto;background:#060608;color:#e8e8f0;padding:40px;'><h1 style='color:#00ff88;font-size:2rem;margin-bottom:0.5rem'>लगभग हो गया! 🎉</h1><p style='color:#888;margin-bottom:2rem;'>नमस्ते {{ $json.owner_name || $json.business_name }},</p><p style='margin-bottom:1.5rem;'><strong style='color:#fff'>{{ $json.business_name }}</strong> के लिए आपका PostBot AI अकाउंट सेट हो गया है। बस एक आखिरी कदम — पेमेंट करें और AI आपके लिए रोज़ पोस्ट करना शुरू कर देगा।</p><div style='background:#0d0d12;border:1px solid #1e1e2e;padding:20px;margin:1.5rem 0;border-left:3px solid #00ff88;'><p style='color:#00ff88;margin:0 0 8px;font-size:0.9rem;'>📦 आपका प्लान:</p><p style='color:#fff;font-size:1.5rem;font-weight:bold;margin:0;'>₹6,999 / महीना</p><p style='color:#555;font-size:0.8rem;margin:4px 0 0;'>Auto-renewing subscription · Cancel anytime</p></div><a href='{{ $json.payment_url }}' style='display:inline-block;background:#00ff88;color:#060608;padding:16px 36px;text-decoration:none;font-weight:bold;font-size:1.1rem;border-radius:4px;'>अभी पेमेंट करें →</a><p style='margin-top:2rem;color:#666;font-size:0.85rem;'>पेमेंट के बाद आपका अकाउंट तुरंत activate होगा और कल सुबह 7 बजे से AI आपके लिए posts बनाना और publish करना शुरू कर देगा।</p><div style='margin-top:2rem;border-top:1px solid #1e1e2e;padding-top:1.5rem;'><p style='color:#444;font-size:0.75rem;'>✅ UPI, Credit Card, Debit Card, Net Banking सभी accepted<br/>🔒 100% Secure · Powered by Razorpay</p></div><p style='color:#333;font-size:0.7rem;margin-top:2rem;'>PostBot AI · Fully Automated Social Media</p></div>\"\n}",
+        "options": {}
+      },
+      "id": "send-payment-email",
+      "name": "Send Payment Email",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [1560, 300],
+      "credentials": { "httpHeaderAuth": { "id": "RESEND_CREDS", "name": "Resend API Key" } }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.whatsapp.com/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"messaging_product\": \"whatsapp\",\n  \"to\": \"{{ $json.phone.replace(/[^0-9]/g,'').startsWith('91') ? $json.phone.replace(/[^0-9]/g,'') : '91' + $json.phone.replace(/[^0-9]/g,'') }}\",\n  \"type\": \"template\",\n  \"template\": {\n    \"name\": \"payment_reminder\",\n    \"language\": { \"code\": \"en\" },\n    \"components\": [{\n      \"type\": \"body\",\n      \"parameters\": [\n        { \"type\": \"text\", \"text\": \"{{ $json.owner_name || $json.business_name }}\" },\n        { \"type\": \"text\", \"text\": \"{{ $json.payment_url }}\" }\n      ]\n    }]\n  }\n}",
+        "options": {}
+      },
+      "id": "send-whatsapp",
+      "name": "Send WhatsApp Payment Link",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [1560, 480],
+      "credentials": { "httpHeaderAuth": { "id": "WHATSAPP_CREDS", "name": "WhatsApp Business API" } },
+      "notes": "Set up WhatsApp Business API via Meta Business Suite (free). Template must be pre-approved."
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ \"success\": true, \"message\": \"Onboarding complete, payment link sent via email and WhatsApp\" }"
+      },
+      "id": "respond",
+      "name": "Respond to Typebot",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1780, 300]
+    }
+  ],
+  "connections": {
+    "Typebot Webhook":           { "main": [[{ "node": "Parse Typebot Data",           "type": "main", "index": 0 }]] },
+    "Parse Typebot Data":        { "main": [[{ "node": "Save Customer to Supabase",    "type": "main", "index": 0 }]] },
+    "Save Customer to Supabase": { "main": [[{ "node": "Create Razorpay Payment Link", "type": "main", "index": 0 }]] },
+    "Create Razorpay Payment Link": { "main": [[{ "node": "Merge Data",               "type": "main", "index": 0 }]] },
+    "Merge Data":                { "main": [[{ "node": "Save Payment Link ID",         "type": "main", "index": 0 }]] },
+    "Save Payment Link ID":      { "main": [[{ "node": "Send Payment Email",           "type": "main", "index": 0 }, { "node": "Send WhatsApp Payment Link", "type": "main", "index": 0 }]] },
+    "Send Payment Email":        { "main": [[{ "node": "Respond to Typebot",           "type": "main", "index": 0 }]] }
+  },
+  "active": true,
+  "settings": { "executionOrder": "v1" },
+  "tags": ["postbot"]
+}

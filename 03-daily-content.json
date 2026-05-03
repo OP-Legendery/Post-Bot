@@ -1,0 +1,180 @@
+{
+  "name": "03 - PostBot Daily Content Generation",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "cronExpression", "expression": "0 7 * * *" }]
+        }
+      },
+      "id": "schedule",
+      "name": "Daily 7am Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [240, 300],
+      "notes": "Runs every day at 7:00 AM UTC. Change '7' to your preferred hour."
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "customers",
+        "returnAll": true,
+        "filters": {
+          "conditions": [{ "keyName": "status", "keyValue": "active" }]
+        }
+      },
+      "id": "get-customers",
+      "name": "Get Active Customers",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [460, 300],
+      "credentials": { "supabaseApi": { "id": "SUPABASE_CREDS", "name": "Supabase - PostBot" } }
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "loop",
+      "name": "Loop Each Customer",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build a tailored AI prompt for this customer\nconst c = $input.first().json;\nconst today = new Date().toLocaleDateString('en-US', { weekday:'long', year:'numeric', month:'long', day:'numeric' });\n\nconst platformStr = Array.isArray(c.platforms) ? c.platforms.join(', ') : c.platforms || 'instagram';\n\nconst prompt = `You are a professional social media manager creating content for a business.\n\nBUSINESS PROFILE:\n- Business Name: ${c.business_name}\n- Industry/Niche: ${c.niche}\n- Tone: ${c.tone}\n- Target Audience: ${c.target_audience}\n- Platforms: ${platformStr}\n- Today's Date: ${today}\n\nTASK: Generate 3 unique, platform-optimised social media posts for today.\n\nFor each post, provide:\n1. PLATFORM: (instagram / facebook / linkedin / x)\n2. CAPTION: (engaging, platform-appropriate copy)\n3. HASHTAGS: (10-15 relevant hashtags, comma separated, no # symbol)\n4. TIP: (one brief tip on best time to post this)\n\nFormat your response EXACTLY like this for each post:\n---POST---\nPLATFORM: instagram\nCAPTION: Your caption text here...\nHASHTAGS: hashtag1, hashtag2, hashtag3\nTIP: Post between 11am-1pm for best reach\n---END---\n\nIMPORTANT:\n- Keep captions authentic and brand-specific, NOT generic\n- Use a ${c.tone} tone throughout\n- Include a clear call to action in each post\n- Do not include placeholder text like [Your Name]\n- Captions should feel human-written, not AI-generated`;\n\nreturn [{ json: { ...c, ai_prompt: prompt } }];"
+      },
+      "id": "build-prompt",
+      "name": "Build AI Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"llama3-70b-8192\",\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"{{ $json.ai_prompt }}\"\n    }\n  ],\n  \"max_tokens\": 2000,\n  \"temperature\": 0.8\n}",
+        "options": {}
+      },
+      "id": "call-groq",
+      "name": "Call Groq AI (Free Llama 3)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [1120, 300],
+      "credentials": { "httpHeaderAuth": { "id": "GROQ_CREDS", "name": "Groq API Key" } },
+      "notes": "HTTP Header Auth: Authorization = Bearer gsk_YOUR_GROQ_API_KEY (free at console.groq.com)"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse Groq response and extract individual posts\nconst groqResponse = $input.first().json;\nconst customerData = $('Build AI Prompt').first().json;\n\nconst aiText = groqResponse.choices?.[0]?.message?.content || '';\n\n// Parse posts between ---POST--- and ---END--- markers\nconst postBlocks = aiText.split('---POST---').filter(b => b.includes('---END---'));\n\nconst posts = postBlocks.map(block => {\n  const lines = block.split('\\n').filter(l => l.trim());\n  const getField = (label) => {\n    const line = lines.find(l => l.startsWith(label + ':'));\n    return line ? line.replace(label + ':', '').trim() : '';\n  };\n\n  return {\n    customer_id:  customerData.id,\n    customer_email: customerData.email,\n    business_name:  customerData.business_name,\n    buffer_profile_ids: customerData.buffer_profile_ids,\n    platform:   getField('PLATFORM'),\n    content:    getField('CAPTION'),\n    hashtags:   getField('HASHTAGS'),\n    status:     'queued',\n    scheduled_at: new Date().toISOString()\n  };\n}).filter(p => p.platform && p.content);\n\nif (posts.length === 0) {\n  // Fallback: create one generic post\n  return [{ json: {\n    customer_id: customerData.id,\n    customer_email: customerData.email,\n    business_name: customerData.business_name,\n    buffer_profile_ids: customerData.buffer_profile_ids,\n    platform: customerData.platforms?.[0] || 'instagram',\n    content: `Exciting things happening at ${customerData.business_name}! Stay tuned for more updates. 🚀`,\n    hashtags: customerData.niche || 'business',\n    status: 'queued',\n    scheduled_at: new Date().toISOString()\n  }}];\n}\n\nreturn posts.map(p => ({ json: p }));"
+      },
+      "id": "parse-posts",
+      "name": "Parse AI Posts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1340, 300]
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "tableId": "posts",
+        "dataToSend": "defineBelow",
+        "fieldsUi": {
+          "fieldValues": [
+            { "fieldId": "customer_id",  "fieldValue": "={{ $json.customer_id }}" },
+            { "fieldId": "platform",     "fieldValue": "={{ $json.platform }}" },
+            { "fieldId": "content",      "fieldValue": "={{ $json.content }}" },
+            { "fieldId": "hashtags",     "fieldValue": "={{ $json.hashtags }}" },
+            { "fieldId": "status",       "fieldValue": "queued" },
+            { "fieldId": "scheduled_at", "fieldValue": "={{ $json.scheduled_at }}" }
+          ]
+        }
+      },
+      "id": "save-posts",
+      "name": "Save Posts to Supabase",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [1560, 300],
+      "credentials": { "supabaseApi": { "id": "SUPABASE_CREDS", "name": "Supabase - PostBot" } }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Format post for Buffer API\nconst post = $input.first().json;\nconst fullCaption = post.content + (post.hashtags ? '\\n\\n' + post.hashtags.split(',').map(h => '#' + h.trim().replace(/^#/, '')).join(' ') : '');\n\n// Buffer profile IDs come from the customer record\n// They are set up once during customer onboarding\nconst profileIds = Array.isArray(post.buffer_profile_ids) \n  ? post.buffer_profile_ids \n  : (post.buffer_profile_ids || '').split(',').filter(Boolean);\n\nreturn profileIds.map(profileId => ({\n  json: {\n    post_id: post.id,\n    customer_id: post.customer_id,\n    profile_id: profileId.trim(),\n    text: fullCaption\n  }\n}));"
+      },
+      "id": "format-buffer",
+      "name": "Format for Buffer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1780, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.bufferapp.com/1/updates/create.json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            { "name": "text",            "value": "={{ $json.text }}" },
+            { "name": "profile_ids[]",   "value": "={{ $json.profile_id }}" },
+            { "name": "scheduled_at",    "value": "={{ new Date().toISOString() }}" },
+            { "name": "now",             "value": "false" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "post-to-buffer",
+      "name": "Queue in Buffer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [2000, 300],
+      "credentials": { "httpHeaderAuth": { "id": "BUFFER_CREDS", "name": "Buffer Access Token" } },
+      "notes": "HTTP Header Auth: Authorization = Bearer YOUR_BUFFER_ACCESS_TOKEN"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "posts",
+        "filters": {
+          "conditions": [{ "keyName": "id", "keyValue": "={{ $json.post_id }}" }]
+        },
+        "dataToSend": "defineBelow",
+        "fieldsUi": {
+          "fieldValues": [
+            { "fieldId": "status",         "fieldValue": "posted" },
+            { "fieldId": "buffer_post_id", "fieldValue": "={{ $json.id }}" },
+            { "fieldId": "posted_at",      "fieldValue": "={{ new Date().toISOString() }}" }
+          ]
+        }
+      },
+      "id": "update-post-status",
+      "name": "Mark Post as Queued",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [2220, 300],
+      "credentials": { "supabaseApi": { "id": "SUPABASE_CREDS", "name": "Supabase - PostBot" } }
+    }
+  ],
+  "connections": {
+    "Daily 7am Trigger":       { "main": [[{ "node": "Get Active Customers",        "type": "main", "index": 0 }]] },
+    "Get Active Customers":    { "main": [[{ "node": "Loop Each Customer",           "type": "main", "index": 0 }]] },
+    "Loop Each Customer":      { "main": [[{ "node": "Build AI Prompt",              "type": "main", "index": 0 }]] },
+    "Build AI Prompt":         { "main": [[{ "node": "Call Groq AI (Free Llama 3)", "type": "main", "index": 0 }]] },
+    "Call Groq AI (Free Llama 3)": { "main": [[{ "node": "Parse AI Posts",          "type": "main", "index": 0 }]] },
+    "Parse AI Posts":          { "main": [[{ "node": "Save Posts to Supabase",       "type": "main", "index": 0 }]] },
+    "Save Posts to Supabase":  { "main": [[{ "node": "Format for Buffer",            "type": "main", "index": 0 }]] },
+    "Format for Buffer":       { "main": [[{ "node": "Queue in Buffer",              "type": "main", "index": 0 }]] },
+    "Queue in Buffer":         { "main": [[{ "node": "Mark Post as Queued",          "type": "main", "index": 0 }]] }
+  },
+  "active": true,
+  "settings": { "executionOrder": "v1" },
+  "tags": ["postbot"]
+}

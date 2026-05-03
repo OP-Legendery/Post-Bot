@@ -1,0 +1,146 @@
+{
+  "name": "05 - PostBot Auto Cold Outreach",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "cronExpression", "expression": "0 10 * * 1" }]
+        }
+      },
+      "id": "weekly-trigger",
+      "name": "Every Monday 10am",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [240, 300],
+      "notes": "Runs every Monday. Sends cold outreach to businesses scraped from Google Maps."
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "outreach",
+        "returnAll": false,
+        "limit": 20,
+        "filters": {
+          "conditions": [{ "keyName": "status", "keyValue": "pending" }]
+        }
+      },
+      "id": "get-targets",
+      "name": "Get Pending Outreach Targets",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [460, 300],
+      "credentials": { "supabaseApi": { "id": "SUPABASE_CREDS", "name": "Supabase - PostBot" } },
+      "notes": "Populate the outreach table by running the Google Maps scraper workflow separately, OR manually importing a CSV of local businesses in Supabase."
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "loop-targets",
+      "name": "Loop Each Business",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.email }}",
+              "operation": "isNotEmpty"
+            }
+          ]
+        }
+      },
+      "id": "has-email",
+      "name": "Has Email?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Generate personalised cold email for this business\nconst biz = $input.first().json;\n\nconst nicheMessages = {\n  salon:      'We noticed your salon could benefit from consistent social media presence — most local salons see 30–40% more bookings when they post regularly.',\n  restaurant: 'Restaurants that post daily photos and specials see up to 25% more foot traffic from social media alone.',\n  gym:        'Fitness businesses that post consistently on Instagram see 3x more leads than those who post occasionally.',\n  clinic:     'Health clinics that maintain an active social presence build trust with patients and attract 40% more enquiries.',\n  default:    'Businesses that post consistently on social media see significantly more customers than those who don\\'t.'\n};\n\nconst nicheMsg = nicheMessages[biz.niche?.toLowerCase()] || nicheMessages.default;\n\nconst emailHtml = `\n<div style=\"font-family:'Helvetica Neue',Arial,sans-serif;max-width:580px;color:#333;\">\n  <p>Hi ${biz.business_name} team,</p>\n  \n  <p>I came across your business in ${biz.city || 'your area'} and wanted to reach out.</p>\n  \n  <p>${nicheMsg}</p>\n  \n  <p>I run <strong>PostBot AI</strong> — a fully automated social media service that:</p>\n  <ul>\n    <li>Writes and posts daily content to Instagram, Facebook & LinkedIn</li>\n    <li>Generates captions and hashtags tailored to your business</li>\n    <li>Sends you a weekly performance report</li>\n    <li>Runs 100% automatically — you do nothing</li>\n  </ul>\n  \n  <p>It starts at <strong>₹6,999/month</strong> — less than a single sponsored post — and you can try it risk-free.</p>\n  \n  <p><a href=\"https://YOUR-DOMAIN.com?ref=outreach&biz=${encodeURIComponent(biz.business_name)}\" style=\"display:inline-block;background:#000;color:#fff;padding:12px 24px;text-decoration:none;font-weight:bold;\">See How It Works →</a></p>\n  \n  <p style=\"color:#999;font-size:0.8rem;margin-top:2rem;\">PostBot AI · Automated Social Media · <a href=\"#\" style=\"color:#999;\">Unsubscribe</a></p>\n</div>`;\n\nreturn [{\n  json: {\n    ...biz,\n    email_html:    emailHtml,\n    email_subject: `Is ${biz.business_name}'s social media running on autopilot?`\n  }\n}];"
+      },
+      "id": "build-email",
+      "name": "Build Personalised Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1120, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.resend.com/emails",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"from\": \"PostBot AI <outreach@YOUR-DOMAIN.com>\",\n  \"to\": [\"{{ $json.email }}\"],\n  \"subject\": \"{{ $json.email_subject }}\",\n  \"html\": {{ JSON.stringify($json.email_html) }}\n}",
+        "options": {}
+      },
+      "id": "send-outreach",
+      "name": "Send Cold Email",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [1340, 200],
+      "credentials": { "httpHeaderAuth": { "id": "RESEND_CREDS", "name": "Resend API Key" } }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "outreach",
+        "filters": {
+          "conditions": [{ "keyName": "id", "keyValue": "={{ $json.id }}" }]
+        },
+        "dataToSend": "defineBelow",
+        "fieldsUi": {
+          "fieldValues": [
+            { "fieldId": "status",   "fieldValue": "sent" },
+            { "fieldId": "sent_at",  "fieldValue": "={{ new Date().toISOString() }}" },
+            { "fieldId": "channel",  "fieldValue": "email" }
+          ]
+        }
+      },
+      "id": "mark-sent",
+      "name": "Mark as Sent in Supabase",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [1560, 200],
+      "credentials": { "supabaseApi": { "id": "SUPABASE_CREDS", "name": "Supabase - PostBot" } }
+    },
+    {
+      "parameters": {
+        "amount": 3,
+        "unit": "seconds"
+      },
+      "id": "wait",
+      "name": "Wait 3s (Rate Limit)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [1560, 380],
+      "notes": "Prevents hitting email rate limits. Keeps sending compliant."
+    }
+  ],
+  "connections": {
+    "Every Monday 10am":           { "main": [[{ "node": "Get Pending Outreach Targets", "type": "main", "index": 0 }]] },
+    "Get Pending Outreach Targets":{ "main": [[{ "node": "Loop Each Business",           "type": "main", "index": 0 }]] },
+    "Loop Each Business":          { "main": [[{ "node": "Has Email?",                   "type": "main", "index": 0 }]] },
+    "Has Email?":                  {
+      "main": [
+        [{ "node": "Build Personalised Email", "type": "main", "index": 0 }],
+        []
+      ]
+    },
+    "Build Personalised Email":    { "main": [[{ "node": "Send Cold Email",             "type": "main", "index": 0 }]] },
+    "Send Cold Email":             { "main": [[{ "node": "Mark as Sent in Supabase",    "type": "main", "index": 0 }]] },
+    "Mark as Sent in Supabase":    { "main": [[{ "node": "Wait 3s (Rate Limit)",        "type": "main", "index": 0 }]] },
+    "Wait 3s (Rate Limit)":        { "main": [[{ "node": "Loop Each Business",          "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "tags": ["postbot"],
+  "notes": "ACTIVATE THIS MANUALLY after populating the outreach table with target businesses. Add businesses via Supabase Table Editor or import a CSV."
+}
